@@ -5,9 +5,9 @@ import pandas as pd
 import warnings
 
 def set_binary_label_rf(y):
-    """Convert multi-class labels to binary labels for each classifier."""
+    """Convert positive label entries to binary fate membership for each RF."""
     return [
-        y.iloc[:, i].values.astype(int) for i in range(y.shape[1])
+        (y.iloc[:, i].values > 0).astype(int) for i in range(y.shape[1])
     ]
 
 def combine_pred_prob(*probs, cell_name):
