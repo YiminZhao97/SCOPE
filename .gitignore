@@ -1,3 +1,4 @@
 main/benchmark_results.npy
+.venv/
 .DS_Store
 .Rapp.history

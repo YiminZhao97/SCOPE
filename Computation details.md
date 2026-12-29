@@ -2,12 +2,15 @@
 
 ### Software dependencies
 
-SCOPE was developed and tested with **Python 3.12.7** (Anaconda distribution) on **macOS (Darwin 26.4.1)**. The following packages are required:
+For the tested Linux x86_64 CPU environment, use **CPython 3.12.7**, **pip 24.2**
+and [the complete Python dependency list](requirements.txt).
+The [installation instructions](README.md#tested-python-environment) include
+an end-to-end Palantir and SCOPE test. Selected versions are listed below.
 
 | Package | Version |
 |---------|---------|
 | numpy | 1.26.4 |
-| pandas | 3.0.2 |
+| pandas | 2.2.3 |
 | scipy | 1.13.1 |
 | scikit-learn | 1.5.1 |
 | joblib | 1.4.2 |
@@ -15,15 +18,16 @@ SCOPE was developed and tested with **Python 3.12.7** (Anaconda distribution) on
 | seaborn | 0.13.2 |
 | scanpy | 1.11.0 |
 | anndata | 0.11.3 |
-| torch (PyTorch) | 2.6.0 |
+| torch (PyTorch) | 2.6.0+cpu |
 | cvxpy | 1.7.5 |
 | palantir | 1.4.4 |
 | imageio | 2.33.1 |
 
-### Tested operating systems
+### Platforms
 
-- macOS (Darwin 26.4.1)
-- Linux (Fred Hutch SLURM cluster, Intel Xeon Gold 6154)
+- The pinned environment was tested on Ubuntu 24.04, x86_64, CPU.
+- Earlier development used macOS (Darwin 26.4.1, Anaconda Python 3.12.7).
+- The dataset runs below used Linux on the Fred Hutch SLURM cluster.
 
 ## Computational Resources
 

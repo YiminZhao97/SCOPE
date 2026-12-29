@@ -6,13 +6,37 @@ SCOPE is a framework for localizing fate-decision states and their regulatory dr
 
 ## Installation
 
-```bash
-# Add SCOPE to your Python path
-export PYTHONPATH="/path/to/SCOPE:$PYTHONPATH"
+### Tested Python environment
 
-# Or add in your script
-import sys
-sys.path.append('/path/to/SCOPE')
+Use [the pinned requirements](requirements.txt) on Linux x86_64
+with CPython 3.12.7 and CPU PyTorch. The file pins direct and transitive
+Python dependencies. In particular, use Palantir 1.4.4 with pandas 2.2.3.
+With pandas 3.0.2, Palantir can fail while computing fate probabilities
+with `ValueError: assignment destination is read-only`.
+
+Start in the repository root with a fresh virtual environment.
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install "pip==24.2"
+python -m pip install -r requirements.txt
+python -m pip check
+LOKY_MAX_CPU_COUNT=2 python -B -m unittest discover -s tests -v -b
+```
+
+Expect `No broken requirements found.` and three passing tests (`OK`).
+The [integration test](tests/test_palantir_scope.py) generates 120 synthetic
+cells, computes PCA, diffusion maps, Palantir pseudotime and fate probabilities,
+then runs SCOPE on the 60 unlabelled cells in six iterations. It writes and
+reloads both SCOPE output files in a temporary directory. No input downloads
+are needed for the tests. The lock covers the Python CPU workflow. The R
+analyses and CUDA training require separate environments.
+
+To import SCOPE from another directory, run the following from the repository root.
+
+```bash
+export PYTHONPATH="$PWD${PYTHONPATH:+:$PYTHONPATH}"
 ```
 
 ## Quick Start
