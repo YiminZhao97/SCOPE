@@ -41,6 +41,21 @@ export PYTHONPATH="$PWD${PYTHONPATH:+:$PYTHONPATH}"
 
 ## Quick Start
 
+To run the [Fig. 2 simulation](analysis/Simulation/README.md) from the
+repository root, use the included [sim.h5ad](analysis/Simulation/data/sim.h5ad).
+This example requires no external data downloads.
+
+```bash
+python analysis/Simulation/SCOPE-simulation.py
+python analysis/Simulation/evaluate.py
+```
+
+The run writes `data_complete_results.h5ad` and `conformal_result.pkl` to
+`analysis/Simulation/results/sim/`. Expect 653 predictions in 24 iterations
+and a mean set size of 1.648.
+
+### Using your own data
+
 ```python
 import anndata as ad
 from main import SCOPE
