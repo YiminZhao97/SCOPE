@@ -1,73 +1,54 @@
+"""Train the Persad RNA VAE on counts for the supplied highly variable genes."""
+import argparse
+from pathlib import Path
 import sys
-sys.path.append('/home/yzhao4/new_repo_branchpoint/branch-point-prediction')
-import scanpy as sc
-import scanpy.external as sce
-#import palantir
+
 import anndata as ad
-import os
+import numpy as np
+from scipy.sparse import csr_matrix
+import torch
+from torch.utils.data import DataLoader, Subset
+
+RNA = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(RNA.parents[2] / 'main' / 'VAE'))
 from dataset import scdata
 from model import VAE, train
-import torch
-import torch.nn as nn
-import torch.optim as optim
-import gc
-import numpy as np
-import pandas as pd
-import time
-from torch.utils.data import Subset, DataLoader, TensorDataset
-import pickle
 
-#load data
-data = ad.read_h5ad('/home/yzhao4/new_repo_branchpoint/Data/Seacell_HSPC/data_seacell_pipeline/cd34_multiome_rna_palantir_without_cDC_CLP.h5ad')
+INPUT = RNA / 'data' / 'cd34_multiome_rna_palantir_without_cDC_CLP.h5ad'
+OUTPUT = RNA / 'data' / 'cd34_multiome_rna_palantir_without_cDC_CLP_vae.h5ad'
 
-# Subset the count matrix using the highly variable genes
-X_hvg = data.layers['counts'][:, data.var.highly_variable]
 
-# I want to make sure GATA1 GATA2 CEBPA SPI1 are in hvg
+def run():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--input_data', type=Path, default=INPUT)
+    parser.add_argument('--output_data', type=Path, default=OUTPUT)
+    args = parser.parse_args()
+    if not args.input_data.is_file():
+        parser.error(f'Missing {args.input_data}. Filter the Palantir output or specify --input_data.')
 
-# Create a new AnnData object for HVGs
-data.hvg = ad.AnnData(X=X_hvg, obs=data.obs.copy(), var=data.var[data.var.highly_variable].copy())
-# Add library size to the new AnnData object
-data.hvg.obs['library_size'] = np.squeeze(np.asarray(data.hvg.X.sum(axis=1)))
+    data = ad.read_h5ad(args.input_data)
+    mask = data.var['highly_variable'].to_numpy()
+    if mask.sum() != 2499:
+        parser.error('Use the 2,499 highly variable genes supplied with the Persad RNA counts.')
+    counts = csr_matrix(data.layers['counts'][:, mask])
+    hvg = ad.AnnData(X=counts, obs=data.obs.copy(), var=data.var.loc[mask].copy())
+    hvg.obs['library_size'] = np.asarray(counts.sum(axis=1)).ravel()
+    dataset = scdata(hvg)
 
-dataset = scdata(data.hvg)
-dataset.info()
+    device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    dims = [dataset.n_genes, dataset.n_genes, 10, [128, 128], [128, 128]]
+    model = VAE(dims).to(device)
+    n_train = int(len(dataset) * 0.9)
+    train_loader = DataLoader(Subset(dataset, range(n_train)), batch_size=128)
+    valid_loader = DataLoader(Subset(dataset, range(n_train, len(dataset))), batch_size=128)
+    all_data = DataLoader(dataset, batch_size=128)
+    args.output_data.parent.mkdir(parents=True, exist_ok=True)
+    train(model, trainloader=train_loader, validloader=valid_loader, device=device,
+          patience=20, savepath=str(args.output_data.parent))
+    data.obsm['imputed_hvg'] = model.get_RNA_imputation(all_data, device=device)
+    data.obsm['vae_latent_space'] = model.get_latent(all_data, device=device)
+    data.write_h5ad(args.output_data)
 
-#set device
-device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
-print(device)
 
-#initialize model
-dims = [dataset.n_genes, dataset.n_genes, 10, [128, 128], [128, 128]]
-model = VAE(dims).to(device)
-print(model)
-
-#generate dataloader
-num_train = int(len(dataset) * 0.9)
-num_valid = len(dataset) - num_train
-train_data = Subset(dataset, range(0, num_train))
-valid_data = Subset(dataset, range(num_train, len(dataset)))
-train_loader = torch.utils.data.DataLoader(train_data, batch_size = 128, drop_last = False)
-valid_loader = torch.utils.data.DataLoader(valid_data, batch_size = 128, drop_last = False)
-all_data = torch.utils.data.DataLoader(dataset, batch_size = 128, drop_last = False)
-
-t0 = time.time()
-#model.load_state_dict(torch.load('/home/yzhao4/new_repo_branchpoint/Data/Palantir_bone_marrow/run_vae/checkpoint.pt'))
-train(model, trainloader = train_loader, validloader = valid_loader, device = device, patience = 20, savepath = '/home/yzhao4/new_repo_branchpoint/Data/Seacell_HSPC/data_process_pipeline_basedon_seacell')
-#print("Finished training takes {:.2f} min".format((time.time()-t0)/60))
-
-#get denoised hvgs 
-
-imputed_hvg = model.get_RNA_imputation(all_data, device = device)
-data.obsm['imputed_hvg'] = imputed_hvg
-#np.save('/home/yzhao4/new_repo_branchpoint/Data/Seacell_HSPC/data/denoised_hvg.npy', imputed_hvg)
-
-#get latent space
-latent_space = model.get_latent(all_data, device = device)
-data.obsm['vae_latent_space'] = latent_space
-#print(latent_space.shape)
-#np.save('/home/yzhao4/new_repo_branchpoint/Data/Seacell_HSPC/data/vae_latent_space.npy', latent_space)
-
-print(data)
-
-data.write_h5ad('/home/yzhao4/new_repo_branchpoint/Data/Seacell_HSPC/data_process_pipeline_basedon_seacell/cd34_multiome_rna_palantir_without_cDC_CLP_vae.h5ad')
+if __name__ == '__main__':
+    run()
