@@ -1,0 +1,7 @@
+/data/*
+!/data/retina_atac.h5ad
+!/data/retina_peakvi.h5ad
+!/data/enhancer_links.csv
+/results/
+.ipynb_checkpoints/
+__pycache__/
