@@ -1,25 +1,31 @@
-import numpy as np
-import matplotlib.pyplot as plt
-from sklearn.cluster import k_means
-import palantir
+"""Estimate Mellon density from the Setty diffusion coordinates."""
+import argparse
+from pathlib import Path
+
+import anndata as ad
 import mellon
-import scanpy as sc
-import warnings
-from numba.core.errors import NumbaDeprecationWarning
+import numpy as np
 
-warnings.simplefilter("ignore", category=NumbaDeprecationWarning)
+DATA = Path(__file__).resolve().parents[1] / 'data'
 
-ad = sc.read('/home/yzhao4/new_repo_branchpoint/Data/Palantir_bone_marrow/data/data_palantir_pseudotime_leiden_clustering.h5ad')
 
-model = mellon.DensityEstimator()
-log_density = model.fit_predict(ad.obsm["DM_EigenVectors"])
+def run():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--input_data', type=Path,
+                        default=DATA / 'data_palantir_pseudotime_leiden_clustering.h5ad')
+    parser.add_argument('--output_data', type=Path,
+                        default=DATA / 'data_palantir_pseudotime_leiden_clustering_mellon.h5ad')
+    args = parser.parse_args()
+    if not args.input_data.is_file():
+        parser.error(f'Missing {args.input_data}. Run run_leiden_palantir.py first or specify --input_data.')
 
-predictor = model.predict
+    data = ad.read_h5ad(args.input_data)
+    log_density = mellon.DensityEstimator().fit_predict(data.obsm['DM_EigenVectors'])
+    data.obs['mellon_log_density'] = log_density
+    data.obs['mellon_log_density_clipped'] = np.clip(log_density, *np.quantile(log_density, [0.05, 1]))
+    args.output_data.parent.mkdir(parents=True, exist_ok=True)
+    data.write_h5ad(args.output_data)
 
-ad.obs["mellon_log_density"] = log_density
-ad.obs["mellon_log_density_clipped"] = np.clip(
-    log_density, *np.quantile(log_density, [0.05, 1])
-)
 
-ad.write_h5ad('/home/yzhao4/new_repo_branchpoint/Data/Palantir_bone_marrow/data/data_palantir_pseudotime_leiden_clustering_mellon.h5ad')
-
+if __name__ == '__main__':
+    run()

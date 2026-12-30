@@ -1,4 +1,3 @@
-import sys
 import time
 import numpy as np
 import csv
@@ -14,7 +13,6 @@ import gc
 from anndata import AnnData
 import anndata as ad
 from scipy import sparse
-sys.path.append('/Users/zhaoyimin/Desktop/Kevin/branch-point-prediction')
 
 class scdata(Dataset):
     """
