@@ -1,0 +1,5 @@
+/data/
+/results/
+/results_shuffled_control/
+.ipynb_checkpoints/
+__pycache__/

@@ -1,52 +1,72 @@
+"""Select 793 imputed ATAC peaks and align RNA pseudotime by cell ID."""
+import argparse
+from pathlib import Path
+
 import anndata as ad
-import scanpy as sc
+import h5py
 import numpy as np
+import pandas as pd
+from anndata.io import read_elem
 
-"""
+HERE = Path(__file__).resolve().parents[1]
+DATA = HERE / 'data'
+RNA = HERE.parent / 'RNA' / 'data' / 'cd34_multiome_rna_palantir_without_cDC_CLP.h5ad'
 
-def filter_peaks(ATAC, n_cells = 15):
-    count = np.array((ATAC.X > 0).sum(0)).squeeze()
-    ATAC = ATAC[:,(count >= n_cells)]  
-    
-    print('After filtering, there are {} peaks'.format(ATAC.n_vars))
-    ATAC.obs['library size'] = ATAC.X.sum(axis=1)
-    return ATAC
 
-device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+def prepare_data(peakvi, kept_peaks, rna):
+    kept = pd.read_csv(kept_peaks, index_col='peak')
+    with h5py.File(peakvi) as f:
+        obs, var = read_elem(f['obs']), read_elem(f['var'])
+        matrix = f['obsm/imputed_peaks']
+        if matrix.shape != (6386, 37461) or matrix.shape != (len(obs), len(var)):
+            raise ValueError('Expected the full PeakVI imputation for 6,386 cells and 37,461 peaks.')
+        if not var.index.is_unique or not kept.index.is_unique or len(kept) != 793:
+            raise ValueError('Expected unique peak IDs and 793 selected peaks.')
+        # Preserve the order of the columns in the fitted PeakVI model.
+        columns = np.flatnonzero(var.index.isin(kept.index))
+        if len(columns) != len(kept):
+            raise ValueError('Some selected peaks are absent from the PeakVI output.')
+        peaks = var.iloc[columns][['seqnames', 'start', 'end']].join(kept)
+        features = matrix[:, columns]
+        latent = f['obsm/X_PeakVI'][:]
 
-adata = ad.read_h5ad('/home/yzhao4/new_repo_branchpoint/Data/Seacell_HSPC/data/cd34_multiome_atac.h5ad')
-min_cells = int(adata.shape[0] * 0.05)
-adata = filter_peaks(adata, n_cells=min_cells)
+    with h5py.File(rna) as f:
+        metadata = read_elem(f['obs'])
+        if (not obs.index.is_unique or not metadata.index.is_unique or
+                not obs.index.sort_values().equals(metadata.index.sort_values())):
+            raise ValueError('Expected the same 6,386 unique RNA and ATAC cell IDs.')
+        umap = f['obsm/X_umap'][:][metadata.index.get_indexer(obs.index)]
+        metadata = metadata.loc[obs.index]
 
-print(adata)
+    types = obs['celltype'].astype(str)
+    if not types.equals(metadata['celltype'].astype(str)):
+        raise ValueError('RNA and ATAC cell types differ after matching cell IDs.')
+    types = types.replace({'pDC': 'DC'})
+    cells = pd.DataFrame(index=obs.index)
+    cells['celltype'] = types
+    cells['palantir_pseudotime'] = metadata['palantir_pseudotime'].astype(float)
+    cells['terminal_state_cluster'] = types.where(types.isin(['DC', 'Ery', 'Mono']), 'TBD')
+    data = ad.AnnData(obs=cells, var=peaks)
+    data.obsm['imputed_peaks'] = np.asarray(features, dtype=np.float32)
+    data.obsm['X_PeakVI'] = np.asarray(latent, dtype=np.float32)
+    data.obsm['X_umap'] = np.asarray(umap, dtype=np.float32)
+    return data
 
-vae = scvi.model.PEAKVI.load("/home/yzhao4/new_repo_branchpoint/Data/Seacell_HSPC/data_process_pipeline_basedon_seacell/VAE/ATAC/peakvi_seacell", adata=adata)
-"""
-def filter_peaks(ATAC, n_cells = 15):
-    count = np.array((ATAC.X > 0).sum(0)).squeeze()
-    ATAC = ATAC[:,(count >= n_cells)]  
-    
-    print('After filtering, there are {} peaks'.format(ATAC.n_vars))
-    ATAC.obs['library size'] = ATAC.X.sum(axis=1)
-    return ATAC
 
-adata = ad.read_h5ad('/home/yzhao4/new_repo_branchpoint/Data/Seacell_HSPC/data/cd34_multiome_atac.h5ad')
-min_cells = int(adata.shape[0] * 0.05)
-adata = filter_peaks(adata, n_cells=min_cells)
+def run():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--input_data', type=Path, default=DATA / 'persad_peakvi.h5ad')
+    parser.add_argument('--kept_peaks', type=Path, default=DATA / 'kept_peaks.csv')
+    parser.add_argument('--rna_data', type=Path, default=RNA)
+    parser.add_argument('--output_data', type=Path, default=DATA / 'persad_atac_linked793.h5ad')
+    args = parser.parse_args()
+    for path in (args.input_data, args.kept_peaks, args.rna_data):
+        if not path.is_file():
+            parser.error(f'Missing {path}. Complete steps 1 and 2 for both Persad modalities.')
+    data = prepare_data(args.input_data, args.kept_peaks, args.rna_data)
+    args.output_data.parent.mkdir(parents=True, exist_ok=True)
+    data.write_h5ad(args.output_data)
 
-imputed_peaks = np.load('/home/yzhao4/new_repo_branchpoint/Data/Seacell_HSPC/data_process_pipeline_basedon_seacell/VAE/ATAC/denoised_hvp.npy')
-print(imputed_peaks.shape)
-adata.obsm['imputed_peaks'] = imputed_peaks
 
-latent = np.load('/home/yzhao4/new_repo_branchpoint/Data/Seacell_HSPC/data_process_pipeline_basedon_seacell/VAE/ATAC/latent_embedding.npy')
-adata.obsm["X_PeakVI"] = latent
-
-data_palantir_mellon = sc.read_h5ad('/home/yzhao4/new_repo_branchpoint/Data/Seacell_HSPC/data_process_pipeline_basedon_seacell/cd34_multiome_rna_palantir_mellon.h5ad')
-adata.obs['palantir_pseudotime'] = data_palantir_mellon.obs['palantir_pseudotime']
-adata.obs['mellon_log_density'] = data_palantir_mellon.obs['mellon_log_density']
-
-adata.obsm['X_umap'] = data_palantir_mellon.obsm['X_umap']
-
-adata_subset = adata[~adata.obs['celltype'].isin(['CLP', 'cDC'])]
-print(adata_subset.shape)
-adata_subset.write_h5ad('/home/yzhao4/new_repo_branchpoint/Data/Seacell_HSPC/data_process_pipeline_basedon_seacell/cd34_multiome_atac_palantir_mellon_without_cDC_CLP.h5ad')
+if __name__ == '__main__':
+    run()
