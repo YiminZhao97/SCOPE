@@ -1,0 +1,5 @@
+/data/*
+!/data/retina_rna.h5ad
+/results/
+.ipynb_checkpoints/
+__pycache__/
