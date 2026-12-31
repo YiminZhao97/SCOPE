@@ -41,6 +41,32 @@ export PYTHONPATH="$PWD${PYTHONPATH:+:$PYTHONPATH}"
 
 ## Quick Start
 
+### Reproduce the Setty branchpoint and TF ranks
+
+The [interactive notebook](quick_start.ipynb) uses [setty.h5ad](analysis/Setty/example/setty.h5ad),
+which includes all 4,142 cells, 4,281 highly variable genes and the
+preprocessing needed for the analysis. No additional data downloads or
+model checkpoints are needed.
+
+Activate the [tested Python environment](#tested-python-environment).
+From the repository root, launch JupyterLab and run the notebook cells in order.
+
+```bash
+python -m pip install -c requirements.txt jupyterlab==4.7.0 ipykernel==7.4.0
+python -m jupyterlab quick_start.ipynb
+```
+
+SCOPE starts with 847 labelled cells and predicts fates for 3,295 cells
+in 52 rounds. The notebook highlights 300 Mono–Ery branchpoint cells
+(Fig. 4b) and ranks 378 transcription factors for monocyte differentiation
+(Fig. 4g). CEBPA ranks 8th and CEBPD ranks 26th. The results, tables and
+figures are saved in `analysis/Setty/results/quick_start/`.
+
+The [Setty workflow](analysis/Setty/README.md#example-input) includes
+commands to run the same analysis from the repository root without Jupyter.
+
+### Run the Fig. 2 simulation
+
 To run the [Fig. 2 simulation](analysis/Simulation/README.md) from the
 repository root, use the included [sim.h5ad](analysis/Simulation/data/sim.h5ad).
 This example requires no external data downloads.
@@ -102,6 +128,27 @@ Your AnnData object must contain:
 - Latent space (e.g., `vae_latent_space`): Low-dimensional embedding for graph construction
 
 See [API.md](API.md) for detailed class methods, parameters, output format, and example datasets.
+
+## Preprocessing for the manuscript analyses
+
+Each note lists the steps in order, the files read and written at each step,
+and checks on the cells and features passed to SCOPE. Counts refer to the
+saved manuscript inputs. The manuscript runs reused precomputed inputs.
+
+| Analysis | Starting point | Cells × classifier features |
+|---|---|---:|
+| [Persad RNA](analysis/Persad/RNA/README.md) | CD34 RNA counts | 6,386 × 2,499 |
+| [Weinreb (LARRY)](analysis/Weinreb/README.md) | Preprocessed expression and cell metadata | 129,929 × 3,340 |
+| [Setty](analysis/Setty/README.md) | Marrow RNA counts | 4,142 × 4,281 |
+| [Persad ATAC](analysis/Persad/ATAC/README.md) | CD34 ATAC, RNA pseudotime and peak–gene links | 6,386 × 793 |
+| [Wohlschlegel (retina)](analysis/Retina/README.md) | Annotated RNA and ATAC objects and peak–gene links | 5,075 × 2,500 RNA or 21,165 ATAC |
+| [Simulation](analysis/Simulation/README.md) | Four-segment simulation (Fig. 2) | 800 × 240 |
+
+The dataset notes identify which files to download, which inputs are
+included and which steps create intermediate files. Each SCOPE entry
+point takes `--output_dir` and writes
+`data_complete_results.h5ad` and `conformal_result.pkl` there.
+See the [output format](API.md) for details.
 
 ## Citation
 

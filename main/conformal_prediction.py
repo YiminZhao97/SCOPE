@@ -22,9 +22,9 @@ def compute_score(prob, true_labels):
     sum the ordered softmax output(high to low) until we cover all labels
     true_labels: list variable
     """
-    #pdb.set_trace()
+    # Calibration labels refer to positions, even when the Series has fate names.
     sorted_indices = np.argsort(prob)[::-1]
-    sorted_probs = prob[sorted_indices]
+    sorted_probs = np.asarray(prob)[sorted_indices]
     cumulative_sum = 0
     covered_labels = set()
     for index, prob in zip(sorted_indices, sorted_probs):

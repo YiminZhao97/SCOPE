@@ -1,5 +1,31 @@
 # Setty preprocessing and SCOPE analysis
 
+## Example input
+
+The [quick start notebook](../../quick_start.ipynb) reads [setty.h5ad](example/setty.h5ad),
+a compact copy of the saved output of [preprocessing step 3](#workflow).
+It contains all 4,142 cells, their initial labels, Palantir pseudotime and
+fate probabilities, Mellon log density, PCA and UMAP coordinates, the VAE
+embedding and imputed expression for 4,281 highly variable genes.
+Expression is stored in `obsm["imputed_hvg"]` in gene order. We omitted
+raw counts and left `X` empty. SCOPE computes the prediction sets and
+feature importances during the run.
+
+To reproduce Figs. 4b, 4g and 4i from the **repository root**, run
+
+```bash
+export LOKY_MAX_CPU_COUNT=3
+python analysis/Setty/SCOPE-Setty.py --input_data analysis/Setty/example/setty.h5ad --output_dir analysis/Setty/results/full
+python analysis/Setty/downstream_analysis/branchpoint_analysis.py --input_data analysis/Setty/example/setty.h5ad --results_dir analysis/Setty/results/full
+```
+
+Check `analysis/Setty/results/full/tables/branchpoint_summary.csv` for
+300 selected cells, of which 293 have the joint Mono–Ery prediction.
+`tables/key_tf_ranks.csv` reports CEBPA at rank 8 and CEBPD at rank 26
+for Mono. The UMAP and TF plots are in `figures/`.
+
+## Start from counts
+
 Download [marrow_sample_scseq_counts.h5ad](https://dp-lab-data-public.s3.amazonaws.com/palantir/marrow_sample_scseq_counts.h5ad)
 from the Palantir example data and place it in `analysis/Setty/data/`.
 Keep all 4,142 cells and 16,106 genes in the input file.
