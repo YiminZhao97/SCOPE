@@ -40,7 +40,14 @@ def prepare_data(counts, peakvi, links):
     keep = ~types.isin(['MuG', 'BIP'])
     types = types[keep]
     obs = types.to_frame()
-    obs['palantir_pseudotime'] = counts.obs.loc[keep, 'ATAC_pseudotime'].astype(float)
+    # Both Retina modalities use the ATAC-derived 'pseudotime' stored in the paired RNA file.
+    if 'pseudotime' in counts.obs:
+        obs['palantir_pseudotime'] = counts.obs.loc[keep, 'pseudotime'].astype(float)
+    else:
+        rna = ad.read_h5ad(DATA.parents[1] / 'RNA' / 'data' / 'retina_rna.h5ad')
+        if not rna.obs_names.is_unique or not obs.index.isin(rna.obs_names).all():
+            raise ValueError('Each retained ATAC barcode must match exactly one Retina RNA cell.')
+        obs['palantir_pseudotime'] = rna.obs.loc[obs.index, 'pseudotime'].astype(float)
     obs['terminal_state_cluster'] = types.where(types.isin(['CON', 'HRZ', 'RGC']), 'TBD')
     rows = keep.to_numpy()
     matrix = hstack([counts[rows, remaining].X, csr_matrix(enhancers.loc[keep].to_numpy())], format='csr')
