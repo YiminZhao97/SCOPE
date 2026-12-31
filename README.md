@@ -1,8 +1,8 @@
-# SCOPE: Localizing fate-decision states and their regulatory drivers in single-cell differentiation
+# SCOPE: Localizing fate-decision states and prioritizing their regulators in single-cell differentiation
 
 ## SCOPE
 
-SCOPE is a framework for localizing fate-decision states and their regulatory drivers in single-cell data. SCOPE models differentiation as a progression where cells transition from multipotent to committed states, and formalizes this process using conformal prediction to quantify fate uncertainty. By generating calibrated prediction sets of plausible terminal fates for each cell, SCOPE captures both the continuity of cellular trajectories and the discrete boundaries of lineage commitment. SCOPE is designed to work with high-dimensional single-cell and multi-omic data, enabling the identification of branchpoints and the timing of regulatory events such as epigenetic priming.
+SCOPE is a framework for localizing fate-decision states and their regulators in single-cell data. SCOPE models differentiation as a progression where cells transition from multipotent to committed states, and formalizes this process using conformal prediction to quantify fate uncertainty. By generating empirically calibrated prediction sets of plausible terminal fates for each cell, SCOPE captures both the continuity of cellular trajectories and the discrete boundaries of lineage commitment. SCOPE is designed to work with high-dimensional single-cell and multi-omic data, enabling the identification of branchpoints and the timing of regulatory events such as epigenetic priming.
 
 ## Installation
 
