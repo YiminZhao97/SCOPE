@@ -10,7 +10,9 @@ Create `analysis/Weinreb/data/` and place both files there.
 
 ## Workflow
 
-Steps 1–3 read and write files in `data/`. Step 4 writes the predictions to `results/`.
+Steps 1–3 read and write files in `data/`. Step 4 writes the predictions to
+`results/`. Keep the H5AD files from steps 1 and 3 for the
+[downstream analyses](#downstream-analysis).
 
 | Step | Input | Output |
 |---|---|---|
@@ -18,6 +20,8 @@ Steps 1–3 read and write files in `data/`. Step 4 writes the predictions to `r
 | 2. [Run Palantir](preprocess/run_palantir.ipynb) | H5AD from step 1 | `Complete_LARRY_dataset_adata_preprocessed_barcodes_palantir.h5ad` |
 | 3. [Estimate density with Mellon](preprocess/run_mellon_larry.py) | H5AD from step 2 | `Complete_LARRY_dataset_adata_preprocessed_barcodes_palantir_mellon.h5ad` |
 | 4. [Run SCOPE](SCOPE-Larry.py) | H5AD from step 3 | `results/data_complete_results.h5ad` and `results/conformal_result.pkl` |
+| 5a. [Analyze prediction sets](downstream_analysis/prediction_set_analysis.py) | H5AD files from steps 1 and 3 and both files from step 4 | Four CSVs in `results/tables/` and Fig. 2f–g and 3b in `results/figures/` |
+| 5b. [Analyze branchpoints](downstream_analysis/branchpoint_analysis.py) | Same inputs as 5a and the [TF list](downstream_analysis/weinreb_tfs.txt) | Seven CSVs in `results/tables/` and Fig. 3d–i in `results/figures/` |
 
 ### Assign cell IDs
 
@@ -75,3 +79,54 @@ were marked `TBD`.
 
 Each random forest started with 100 trees (seed 42) and added 50 trees
 in each subsequent round. SCOPE completed 261 recruitment rounds.
+
+## Downstream analysis
+
+After step 4, run these commands in either order from `analysis/Weinreb/`.
+
+```bash
+python downstream_analysis/prediction_set_analysis.py
+python downstream_analysis/branchpoint_analysis.py
+```
+
+Both scripts use `obsm["X_clone"]` from step 1 to count clone members
+before cell filtering. They retain clone IDs for clones with at least
+five cells and match them by cell ID to the annotations in the step 3
+H5AD. Step 4 provides the SCOPE predictions and feature importances.
+
+| Analysis | Output files in `results/tables/` |
+|---|---|
+| Day 2 and 4 coverage and prediction set sizes (Fig. 2f–g) | `fig2f_coverage.csv`, `fig2g_set_size.csv` |
+| Set sizes across all unlabelled cells (Fig. 3b) and day 4 clonal coverage | `fig3b_set_size_share.csv`, `prediction_set_claims.csv` |
+| Meg–Ery and Mono–Neu branchpoints (Fig. 3d, f–g) | `branchpoint_cells.csv`, `branchpoint_clusters.csv`, `branchpoint_summary.csv` |
+| Entropy slopes for both branchpoints (Meg–Ery shown in Fig. 3e) | `entropy_test_5000.csv`, `entropy_null_draws_5000.csv` |
+| Transcription factor (TF) importance and ranks (Fig. 3h–i) | `tf_importance.csv`, `key_tf_ranks.csv` |
+
+**Clonal coverage.** For each undifferentiated day 4 cell with a labelled
+day 6 clone member, we checked whether its prediction set contained at
+least one day 6 fate observed in that clone.
+
+**Branchpoints.** For each fate pair, we retained cells whose prediction
+set contained either fate alone or both together. We used 30 neighbors in
+PCA space and Mellon log density from step 3 to identify density clusters.
+We selected the cluster with the most cells assigned both fates.
+
+**Density plots.** Fig. 3f–g show Mellon log density against the percentile
+rank of Palantir pseudotime across all 129,929 cells. Within the plotted
+range, we show all branchpoint cells and labelled day 6 cells of the two
+fates. We sampled other cells whose prediction sets included either fate
+with probability 0.5 (seed 0). Shading marks the interquartile range of
+branchpoint pseudotime ranks.
+
+**Entropy and TF importance.** We compared the slope of label entropy
+against pseudotime at each branchpoint with slopes from 5,000 random
+subsets of the same size drawn from its candidate cells (seed 2025).
+We matched the 3,340 highly variable genes to the Lambert et al. (2018)
+human TF list v1.01 by gene symbol, ignoring case. For each of the 200
+matches, we weighted each round's importance by the fraction of branchpoint
+cells recruited in that round.
+
+To change the input paths, use `--barcode_data` for the step 1 H5AD,
+`--input_data` for the step 3 H5AD and `--results_dir` for the directory
+containing both step 4 outputs. The scripts write tables and figures
+(PDF and PNG) under `--results_dir` unless you specify `--output_dir`.
