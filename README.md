@@ -4,17 +4,19 @@
 
 SCOPE is a framework for localizing fate-decision states and their regulators in single-cell data. SCOPE models differentiation as a progression where cells transition from multipotent to committed states, and formalizes this process using conformal prediction to quantify fate uncertainty. By generating empirically calibrated prediction sets of plausible terminal fates for each cell, SCOPE captures both the continuity of cellular trajectories and the discrete boundaries of lineage commitment. SCOPE is designed to work with high-dimensional single-cell and multi-omic data, enabling the identification of branchpoints and the timing of regulatory events such as epigenetic priming.
 
+## Documentation
+
+Read the [SCOPE API reference](API.md) or follow the
+[Setty tutorial notebook](quick_start.ipynb) to reproduce Fig. 4b and 4g.
+
 ## Installation
 
 ### Tested Python environment
 
-Use [the pinned requirements](requirements.txt) on Linux x86_64
-with CPython 3.12.7 and CPU PyTorch. The file pins direct and transitive
-Python dependencies. In particular, use Palantir 1.4.4 with pandas 2.2.3.
-With pandas 3.0.2, Palantir can fail while computing fate probabilities
-with `ValueError: assignment destination is read-only`.
+SCOPE was tested on Ubuntu 24.04 with Python 3.12.7 and CPU-only PyTorch.
+See [requirements.txt](requirements.txt) for all dependencies and versions.
 
-Start in the repository root with a fresh virtual environment.
+Run these commands from the repository root.
 
 ```bash
 python3.12 -m venv .venv
@@ -38,6 +40,21 @@ To import SCOPE from another directory, run the following from the repository ro
 ```bash
 export PYTHONPATH="$PWD${PYTHONPATH:+:$PYTHONPATH}"
 ```
+
+### Installation and run times
+
+Allow about **2 minutes** for a fresh CPU installation on a Linux desktop
+with an SSD and a 100 Mbps internet connection. This assumes Python 3.12.7
+is installed and the repository is already cloned. The estimate includes
+the optional JupyterLab and ipykernel packages and is based on a four-core
+test on an Ubuntu 24.04 server with an empty pip cache. Download speed
+and cached packages affect installation time.
+
+For the [Setty demo](quick_start.ipynb), allow about **10 minutes** for
+the SCOPE step on a desktop with comparable CPU performance. We based
+this estimate on a cluster job allocated three Intel Xeon Gold 6154
+CPU cores (3.00 GHz) and 90 GB of RAM. The demo runs without a GPU. See
+[Computation details](Computation%20details.md) for the other datasets.
 
 ## Quick Start
 
@@ -65,53 +82,6 @@ figures are saved in `analysis/Setty/results/quick_start/`.
 The [Setty workflow](analysis/Setty/README.md#example-input) includes
 commands to run the same analysis from the repository root without Jupyter.
 
-### Run the Fig. 2 simulation
-
-To run the [Fig. 2 simulation](analysis/Simulation/README.md) from the
-repository root, use the included [sim.h5ad](analysis/Simulation/data/sim.h5ad).
-This example requires no external data downloads.
-
-```bash
-python analysis/Simulation/SCOPE-simulation.py
-python analysis/Simulation/evaluate.py
-```
-
-The run writes `data_complete_results.h5ad` and `conformal_result.pkl` to
-`analysis/Simulation/results/sim/`. Expect 653 predictions in 24 iterations
-and a mean set size of 1.648.
-
-### Using your own data
-
-```python
-import anndata as ad
-from main import SCOPE
-
-# Load your data (must have Palantir pseudotime already computed)
-data = ad.read_h5ad('your_data.h5ad')
-
-# Create terminal_state_cluster column
-# Set known terminal states to their labels, unknown cells to 'TBD'
-data.obs['terminal_state_cluster'] = ...
-
-# Initialize SCOPE
-scope = SCOPE(
-    data=data,
-    feature_key='imputed_hvg',      # Key in data.obsm with features
-    latent_key='vae_latent_space',  # Key in data.obsm with latent space
-    alpha=0.1,                       # Label spreading parameter
-    iter_graph=100,                  # Label spreading iterations
-    initial_trees=100                # Initial RF trees
-)
-
-# Run SCOPE pipeline
-scope.prepare_data() \
-     .initialize_conformal_result() \
-     .build_graph() \
-     .initialize_classifiers() \
-     .run_all() \
-     .save_results('output_dir')
-```
-
 ## Required Data Format
 
 Your AnnData object must contain:
@@ -127,7 +97,7 @@ Your AnnData object must contain:
   - **OR** use `.X` directly if no imputation available (set `use_X=True`)
 - Latent space (e.g., `vae_latent_space`): Low-dimensional embedding for graph construction
 
-See [API.md](API.md) for detailed class methods, parameters, output format, and example datasets.
+To run SCOPE on your AnnData object, follow the [API workflow](API.md#workflow).
 
 ## Preprocessing for the manuscript analyses
 
@@ -135,7 +105,7 @@ Each note lists the steps in order, the files read and written at each step,
 and checks on the cells and features passed to SCOPE. Counts refer to the
 saved manuscript inputs. The manuscript runs reused precomputed inputs.
 
-| Analysis | Starting point | Cells × classifier features |
+| Analysis | Starting point | Cells × features |
 |---|---|---:|
 | [Persad RNA](analysis/Persad/RNA/README.md) | CD34 RNA counts | 6,386 × 2,499 |
 | [Weinreb (LARRY)](analysis/Weinreb/README.md) | Preprocessed expression and cell metadata | 129,929 × 3,340 |
@@ -148,7 +118,11 @@ The dataset notes identify which files to download, which inputs are
 included and which steps create intermediate files. Each SCOPE entry
 point takes `--output_dir` and writes
 `data_complete_results.h5ad` and `conformal_result.pkl` there.
-See the [output format](API.md) for details.
+See the [output format](API.md#output) for details.
+
+The [tradeSeq](analysis/TradeSeq/README.md), [Slingshot](others/Slingshot/README.md),
+[dyngen](others/Simulation-Dyngen/README.md) and [FateID](others/FateID/README.md)
+workflows also list their inputs and how to obtain them.
 
 ## Citation
 

@@ -44,6 +44,25 @@ to the recruitment order. The label-spreading coefficient is 0.995 and
 starts with 100 trees and adds 10 per iteration (seed 42). The graph uses
 10 neighbors and 100 label-spreading iterations.
 
+## Run a downsampled simulation
+
+The [downsampled input](example/sim_downsampled.h5ad) contains 400 cells
+and all 240 genes. We kept every other cell from the [Fig. 2 simulation](data/sim.h5ad),
+starting with the first cell. This preserves 100 cells per segment,
+their original IDs, initial labels, pseudotime and PCA coordinates.
+
+Run these commands from `analysis/Simulation/`.
+
+```bash
+python SCOPE-simulation.py --input_data example/sim_downsampled.h5ad --output_dir results/downsampled
+python evaluate.py results/downsampled
+```
+
+SCOPE starts with 76 labelled cells and predicts fates for the remaining
+324 cells in 17 iterations. It writes `data_complete_results.h5ad` and
+`conformal_result.pkl` to `results/downsampled/`.
+The evaluation should report a mean prediction set size of 1.648.
+
 ## Optional preprocessing
 
 Run these commands from `analysis/Simulation/`. The first step uses base R
